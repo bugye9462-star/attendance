@@ -198,6 +198,20 @@
 <script>
 const STORAGE_KEY = 'club_attendance_v2';
 const ADMIN_PIN = '1234';
+const GOOGLE_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbwYHvu62Z3kU0yS0TXJZOM62wi6g5N-YzpaE5vOUrVM_0FUZ8moHT93Ezv_arcAvunf/exec';
+
+async function sendCheckinToGoogleScript(payload) {
+  try {
+    const url = `${GOOGLE_SCRIPT_URL}?${new URLSearchParams(payload).toString()}`;
+    const response = await fetch(url, { mode: 'cors' });
+    const text = await response.text();
+    console.log('Google Script response:', response.status, text);
+    return { ok: response.ok, text };
+  } catch (error) {
+    console.error('Google Script error:', error);
+    return { ok: false, error: error.message };
+  }
+}
 
 function loadData() {
   const raw = localStorage.getItem(STORAGE_KEY);
@@ -339,7 +353,7 @@ function renderCheckin() {
   });
 }
 
-function doCheckin() {
+async function doCheckin() {
   const policy = getCheckinPolicy();
   if (!policy.allowed) {
     const alertBox = document.getElementById('ci-alert');
@@ -364,6 +378,25 @@ function doCheckin() {
   alertBox.textContent = '출석이 정상적으로 등록되었습니다.';
   alertBox.className = 'checkin-alert success';
   renderCheckin();
+
+  const payload = {
+    action: 'checkin',
+    sessionId: active.id,
+    sessionName: active.name,
+    sessionDate: active.date,
+    memberId: member.id,
+    name: member.name,
+    studentId: member.studentId,
+    role: member.role,
+    checkinTime: timeStr,
+    userAgent: navigator.userAgent,
+  };
+
+  const result = await sendCheckinToGoogleScript(payload);
+  if (!result.ok) {
+    console.warn('Google Apps Script 연동 실패:', result.error || result.text);
+    alert('출석은 등록되었지만, 서버 연동에 실패했습니다. 콘솔을 확인해주세요.');
+  }
 }
 
 function renderDashboard() {
