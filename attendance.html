@@ -1,0 +1,511 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>동아리 출석 관리</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg:#f5f4f0; --surface:#fff; --surface2:#f0efe9; --border:#e2e0d8;
+    --text:#1a1917; --muted:#7a7870;
+    --accent:#2563eb; --accent-light:#dbeafe;
+    --green:#16a34a; --green-light:#dcfce7;
+    --amber:#d97706; --amber-light:#fef3c7;
+    --red:#dc2626; --red-light:#fee2e2;
+    --mono:'DM Mono',monospace; --sans:'Noto Sans KR',sans-serif;
+  }
+  *{box-sizing:border-box;margin:0;padding:0;}
+  body{font-family:var(--sans);background:var(--bg);color:var(--text);min-height:100vh;}
+  .shell{display:flex;min-height:100vh;}
+  .sidebar{width:220px;flex-shrink:0;background:var(--text);color:#fff;display:flex;flex-direction:column;position:fixed;top:0;left:0;height:100vh;z-index:100;}
+  .sidebar-logo{padding:28px 24px 20px;border-bottom:1px solid rgba(255,255,255,0.1);}
+  .logo-text{font-size:15px;font-weight:700;}
+  .logo-sub{font-size:11px;color:rgba(255,255,255,0.45);margin-top:2px;}
+  .nav{flex:1;padding:16px 12px;display:flex;flex-direction:column;gap:2px;}
+  .nav-item{display:flex;align-items:center;gap:10px;padding:9px 12px;border-radius:8px;font-size:13px;cursor:pointer;color:rgba(255,255,255,0.6);border:none;background:none;width:100%;text-align:left;transition:background .15s,color .15s;}
+  .nav-item:hover{background:rgba(255,255,255,0.08);color:#fff;}
+  .nav-item.active{background:rgba(255,255,255,0.15);color:#fff;font-weight:500;}
+  .nav-icon{font-size:16px;width:18px;text-align:center;}
+  .sidebar-bottom{padding:16px 12px;border-top:1px solid rgba(255,255,255,0.1);}
+  .mode-badge{font-size:11px;padding:4px 10px;border-radius:99px;background:rgba(255,255,255,0.1);color:rgba(255,255,255,0.7);display:inline-block;margin-bottom:8px;}
+  .toggle-mode{width:100%;padding:8px;background:rgba(255,255,255,0.08);border:1px solid rgba(255,255,255,0.15);border-radius:8px;color:#fff;font-size:12px;cursor:pointer;}
+  .toggle-mode:hover{background:rgba(255,255,255,0.15);}
+  .main{margin-left:220px;flex:1;padding:32px;max-width:1100px;}
+  .page{display:none;} .page.active{display:block;}
+  .page-title{font-size:22px;font-weight:700;letter-spacing:-.5px;margin-bottom:4px;}
+  .page-sub{font-size:13px;color:var(--muted);margin-bottom:28px;}
+  .card{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:20px 24px;}
+  .section-label{font-size:11px;font-weight:700;letter-spacing:.08em;color:var(--muted);text-transform:uppercase;margin-bottom:12px;}
+  .badge{display:inline-block;font-size:11px;font-weight:500;padding:3px 8px;border-radius:5px;}
+  .badge-green{background:var(--green-light);color:var(--green);}
+  .badge-amber{background:var(--amber-light);color:var(--amber);}
+  .badge-red{background:var(--red-light);color:var(--red);}
+  .badge-blue{background:var(--accent-light);color:var(--accent);}
+  .badge-gray{background:var(--surface2);color:var(--muted);}
+  .btn{display:inline-flex;align-items:center;gap:6px;padding:8px 16px;font-size:13px;font-family:var(--sans);border:1px solid var(--border);border-radius:8px;background:var(--surface);color:var(--text);cursor:pointer;transition:background .15s;}
+  .btn:hover{background:var(--surface2);}
+  .btn-primary{background:var(--accent);color:#fff;border-color:var(--accent);}
+  .btn-primary:hover{background:#1d4ed8;}
+  .btn-green{background:var(--green);color:#fff;border-color:var(--green);font-size:15px;padding:14px 28px;border-radius:10px;}
+  .btn-green:hover{background:#15803d;}
+  .btn-sm{padding:5px 10px;font-size:12px;border-radius:6px;}
+  .btn-danger{background:var(--red-light);color:var(--red);border-color:#fca5a5;}
+  .btn-danger:hover{background:#fecaca;}
+  input,select{font-family:var(--sans);font-size:13px;border:1px solid var(--border);border-radius:8px;padding:8px 12px;background:var(--surface);color:var(--text);outline:none;}
+  input:focus,select:focus{border-color:var(--accent);}
+  .stat-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:24px;}
+  .stat-card{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:16px 20px;}
+  .stat-label{font-size:12px;color:var(--muted);margin-bottom:6px;}
+  .stat-val{font-size:26px;font-weight:700;font-family:var(--mono);letter-spacing:-1px;}
+  .stat-sub{font-size:11px;color:var(--muted);margin-top:3px;}
+  .checkin-wrap{max-width:480px;margin:0 auto;text-align:center;}
+  .checkin-name-select{width:100%;padding:12px 16px;font-size:15px;border:1.5px solid var(--border);border-radius:10px;margin-bottom:14px;}
+  .checkin-name-select:focus{border-color:var(--accent);}
+  .checkin-alert{border-radius:12px;padding:14px 16px;margin-bottom:14px;font-size:13px;text-align:left;line-height:1.5;display:none;}
+  .checkin-alert.info{background:#eef2ff;border:1px solid #c7d2fe;color:#3730a3;}
+  .checkin-alert.success{background:#dcfce7;border:1px solid #86efac;color:#166534;}
+  .checkin-alert.error{background:#fee2e2;border:1px solid #fecaca;color:#991b1b;}
+  .checkin-result{background:var(--green-light);border:1px solid #86efac;border-radius:12px;padding:20px;margin-top:16px;display:none;}
+  .checkin-result.show{display:block;animation:popIn .3s ease;}
+  @keyframes popIn{from{transform:scale(.95);opacity:0}to{transform:scale(1);opacity:1}}
+  .checkin-result .big{font-size:36px;margin-bottom:6px;}
+  .checkin-result .rname{font-size:18px;font-weight:700;color:var(--green);}
+  .checkin-result .rtime{font-size:13px;color:var(--green);opacity:.8;margin-top:4px;}
+  .member-table{width:100%;border-collapse:collapse;}
+  .member-table th{font-size:11px;font-weight:700;color:var(--muted);text-align:left;padding:8px 12px;border-bottom:1px solid var(--border);text-transform:uppercase;letter-spacing:.05em;}
+  .member-table td{padding:10px 12px;font-size:13px;border-bottom:1px solid var(--border);vertical-align:middle;}
+  .member-table tr:last-child td{border-bottom:none;}
+  .member-table tr:hover td{background:var(--surface2);}
+  .rate-bar{width:80px;height:5px;background:var(--border);border-radius:3px;overflow:hidden;display:inline-block;vertical-align:middle;margin-right:6px;}
+  .rate-fill{height:100%;border-radius:3px;}
+  .avatar{width:30px;height:30px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;margin-right:8px;vertical-align:middle;}
+  .add-member-form{display:grid;grid-template-columns:1fr 1fr 1fr auto;gap:10px;align-items:end;margin-bottom:20px;}
+  .form-group{display:flex;flex-direction:column;gap:5px;}
+  .form-group label{font-size:12px;color:var(--muted);font-weight:500;}
+  .form-group input,.form-group select{width:100%;}
+  .history-grid{display:grid;gap:10px;}
+  .history-row{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:14px 20px;display:flex;align-items:center;gap:20px;}
+  .history-num{font-family:var(--mono);font-size:12px;color:var(--muted);width:48px;flex-shrink:0;}
+  .history-info{flex:1;}
+  .history-date{font-size:12px;color:var(--muted);margin-top:2px;}
+  .history-bar{width:100px;height:6px;background:var(--border);border-radius:3px;overflow:hidden;}
+  .history-bar-fill{height:100%;background:var(--accent);border-radius:3px;}
+
+</style>
+</head>
+<body>
+
+<div class="shell">
+  <aside class="sidebar">
+    <div class="sidebar-logo">
+      <div class="logo-text">🎓 동아리 출석</div>
+      <div class="logo-sub">동아리 출석 관리 시스템</div>
+    </div>
+    <nav class="nav">
+      <button type="button" class="nav-item active" onclick="goPage('checkin')" id="nav-checkin"><span class="nav-icon">✅</span> 출석 체크</button>
+      <button type="button" class="nav-item" onclick="goPage('dashboard')" id="nav-dashboard"><span class="nav-icon">📊</span> 대시보드</button>
+      <button type="button" class="nav-item" onclick="goPage('history')" id="nav-history"><span class="nav-icon">📅</span> 출석 기록</button>
+      <button type="button" class="nav-item" onclick="goPage('members')" id="nav-members"><span class="nav-icon">👥</span> 회원 목록</button>
+    </nav>
+    <div class="sidebar-bottom">
+      <div class="mode-badge" id="mode-label">👤 일반 모드</div><br>
+      <button class="toggle-mode" onclick="toggleAdmin()">운영진 모드 전환</button>
+    </div>
+  </aside>
+
+  <main class="main">
+    <!-- 출석 체크 -->
+    <div class="page active" id="page-checkin">
+      <div class="page-title">출석 체크</div>
+      <div class="page-sub">이름을 선택하고 버튼을 눌러 출석을 기록하세요.</div>
+      <div class="checkin-wrap">
+        <select class="checkin-name-select" id="ci-name-select"><option value="">— 이름을 선택하세요 —</option></select>
+        <div class="checkin-alert info" id="ci-alert"></div>
+        <button class="btn btn-green" style="width:100%;" onclick="doCheckin()" id="ci-btn">✔ 출석 체크하기</button>
+        <div class="checkin-result" id="ci-result">
+          <div class="big">🎉</div>
+          <div class="rname" id="ci-result-name"></div>
+          <div class="rtime" id="ci-result-time"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 대시보드 -->
+    <div class="page" id="page-dashboard">
+      <div class="page-title">대시보드</div>
+      <div class="page-sub">전체 출석 현황을 한눈에 확인하세요.</div>
+      <div class="stat-grid">
+        <div class="stat-card"><div class="stat-label">전체 회원</div><div class="stat-val" id="stat-members">0</div><div class="stat-sub">명 등록됨</div></div>
+        <div class="stat-card"><div class="stat-label">총 출석 기록</div><div class="stat-val" id="stat-sessions">0</div><div class="stat-sub">회 진행</div></div>
+        <div class="stat-card"><div class="stat-label">평균 출석률</div><div class="stat-val" id="stat-avg-rate">—</div><div class="stat-sub">전체 평균</div></div>
+        <div class="stat-card"><div class="stat-label">최근 출석</div><div class="stat-val" id="stat-latest">—</div><div class="stat-sub">최근 기록</div></div>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;">
+        <div class="card"><div class="section-label">출석률 순위</div><div id="dash-rank-list"></div></div>
+        <div class="card"><div class="section-label">최근 출석 기록</div><div id="dash-recent-list"></div></div>
+      </div>
+    </div>
+
+    <!-- 출석 기록 -->
+    <div class="page" id="page-history">
+      <div class="page-title">출석 기록</div>
+      <div class="page-sub">날짜별 전체 출석 현황입니다.</div>
+      <div style="display:flex;gap:10px;margin-bottom:16px;align-items:center;flex-wrap:wrap;">
+        <select id="history-filter-member" onchange="renderHistory()" style="min-width:140px;"><option value="">전체 회원</option></select>
+        <button class="btn" onclick="exportCSV()">📥 CSV 내보내기</button>
+      </div>
+      <div class="history-grid" id="history-list"></div>
+    </div>
+
+    <!-- 회원 목록 -->
+    <div class="page" id="page-members">
+      <div class="page-title">회원 목록</div>
+      <div class="page-sub">동아리 회원을 관리합니다.</div>
+      <div class="card" style="margin-bottom:16px;display:none;" id="add-member-card">
+        <div class="section-label">회원 추가</div>
+        <div class="add-member-form">
+          <div class="form-group"><label>이름</label><input type="text" id="new-member-name" placeholder="이름 입력"></div>
+          <div class="form-group"><label>학번</label><input type="text" id="new-member-id" placeholder="학번 입력"></div>
+          <div class="form-group"><label>역할</label><select id="new-member-role"><option value="일반">일반</option><option value="운영진">운영진</option></select></div>
+          <div class="form-group"><label>&nbsp;</label><button class="btn btn-primary" onclick="addMember()">추가</button></div>
+        </div>
+      </div>
+      <div class="card">
+        <table class="member-table">
+          <thead><tr><th>이름</th><th>학번</th><th>역할</th><th>출석</th><th>출석률</th><th>상태</th><th id="del-col-header"></th></tr></thead>
+          <tbody id="member-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+  </main>
+</div>
+
+<!-- PIN 모달 -->
+<div id="admin-modal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.5);z-index:9999;align-items:center;justify-content:center;">
+  <div style="background:#fff;border-radius:16px;padding:32px;width:300px;max-width:90vw;text-align:center;">
+    <div style="font-size:18px;font-weight:700;margin-bottom:6px;">운영진 모드</div>
+    <div style="font-size:13px;color:#7a7870;margin-bottom:20px;">PIN을 입력하세요 (기본: 1234)</div>
+    <input type="password" id="admin-pin-input" placeholder="PIN" style="width:100%;text-align:center;font-size:20px;letter-spacing:8px;margin-bottom:12px;" maxlength="8">
+    <div id="pin-error" style="color:#dc2626;font-size:12px;margin-bottom:8px;display:none;">PIN이 올바르지 않습니다.</div>
+    <div style="display:flex;gap:8px;">
+      <button class="btn" style="flex:1;" onclick="closeAdminModal()">취소</button>
+      <button class="btn btn-primary" style="flex:1;" onclick="submitPin()">확인</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const STORAGE_KEY = 'club_attendance_v2';
+const ADMIN_PIN = '1234';
+
+function loadData() {
+  const raw = localStorage.getItem(STORAGE_KEY);
+  if (raw) return JSON.parse(raw);
+  return {
+    members: [],
+    sessions: [
+      {id:'s1',name:'정기 #1',date:'2025-03-05',active:false},
+      {id:'s2',name:'정기 #2',date:'2025-03-12',active:false},
+      {id:'s3',name:'정기 #3',date:'2025-03-19',active:false},
+    ],
+    attendance: {}
+  };
+}
+function saveData() { localStorage.setItem(STORAGE_KEY, JSON.stringify(DB)); }
+
+let DB = loadData();
+let isAdmin = false;
+
+function goPage(id) {
+  document.querySelectorAll('.page').forEach(p => {
+    p.classList.remove('active');
+    p.style.display = 'none';
+  });
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+
+  const targetPage = document.getElementById('page-' + id);
+  if (targetPage) {
+    targetPage.classList.add('active');
+    targetPage.style.display = 'block';
+  }
+  const desktopNav = document.getElementById('nav-' + id);
+  if (desktopNav) desktopNav.classList.add('active');
+
+  if (id === 'checkin')   renderCheckin();
+  if (id === 'dashboard') renderDashboard();
+  if (id === 'history')   renderHistoryPage();
+  if (id === 'members')   renderMembers();
+}
+
+function toggleAdmin() {
+  if (isAdmin) { isAdmin = false; applyMode(); return; }
+  document.getElementById('admin-modal').style.display = 'flex';
+  document.getElementById('admin-pin-input').value = '';
+  document.getElementById('pin-error').style.display = 'none';
+  setTimeout(() => document.getElementById('admin-pin-input').focus(), 100);
+}
+function closeAdminModal() { document.getElementById('admin-modal').style.display = 'none'; }
+function submitPin() {
+  if (document.getElementById('admin-pin-input').value === ADMIN_PIN) {
+    isAdmin = true; closeAdminModal(); applyMode();
+  } else {
+    document.getElementById('pin-error').style.display = 'block';
+  }
+}
+document.getElementById('admin-pin-input').addEventListener('keydown', e => { if(e.key==='Enter') submitPin(); });
+
+function applyMode() {
+  const label = document.getElementById('mode-label');
+  const toggleBtn = document.querySelector('.toggle-mode');
+  const addCard = document.getElementById('add-member-card');
+  const delHeader = document.getElementById('del-col-header');
+  if (isAdmin) {
+    label.textContent = '🔑 운영진 모드';
+    label.style.background = 'rgba(37,99,235,0.2)'; label.style.color = '#93c5fd';
+    toggleBtn.textContent = '일반 모드로 전환';
+    addCard.style.display = 'block';
+    delHeader.textContent = '삭제';
+  } else {
+    label.textContent = '👤 일반 모드';
+    label.style.background = ''; label.style.color = '';
+    toggleBtn.textContent = '운영진 모드 전환';
+    addCard.style.display = 'none';
+    delHeader.textContent = '';
+  }
+  renderMembers();
+}
+
+function getActiveSession() {
+  let active = DB.sessions.find(s => s.active);
+  if (!active) {
+    if (DB.sessions.length === 0) {
+      active = {id:'s'+Date.now(),name:'자동 출석',date:new Date().toISOString().slice(0,10),active:true};
+      DB.sessions.push(active);
+    } else {
+      active = DB.sessions[0];
+      active.active = true;
+    }
+    saveData();
+  }
+  return active;
+}
+
+function formatTimeFromMinutes(minutes) {
+  const h = Math.floor(minutes/60), m = minutes%60;
+  return `${h.toString().padStart(2,'0')}:${m.toString().padStart(2,'0')}`;
+}
+
+function getCheckinPolicy() {
+  const now = new Date();
+  const day = now.getDay();
+  const minutes = now.getHours()*60 + now.getMinutes();
+  const dinnerStart = 17*60+30, dinnerEnd = 18*60+30;
+  if (![1,2,3,4].includes(day)) {
+    return {allowed:false,label:'error',message:'월/화/수/목에만 출석 체크가 가능합니다. 저녁 시간은 17:30~18:30입니다.'};
+  }
+  const cutoff = (day===1||day===4) ? 16*60+30 : 15*60+30;
+  const scheduleText = `${day===1||day===4?'월/목':'화/수'} 출석은 ${formatTimeFromMinutes(cutoff)}까지 가능합니다.`;
+  if (minutes >= dinnerStart && minutes < dinnerEnd) {
+    return {allowed:false,label:'error',message:`현재 저녁시간(17:30~18:30)입니다. ${scheduleText}`};
+  }
+  if (minutes > cutoff) {
+    return {allowed:false,label:'error',message:`출석 마감 시간은 ${formatTimeFromMinutes(cutoff)}입니다. ${scheduleText}`};
+  }
+  return {allowed:true,label:'info',message:`${scheduleText} 지금 출석 가능합니다.`};
+}
+
+function renderCheckin() {
+  const policy = getCheckinPolicy();
+  const active = getActiveSession();
+  document.getElementById('ci-result').classList.remove('show');
+  const alertBox = document.getElementById('ci-alert');
+  alertBox.textContent = policy.message;
+  alertBox.className = `checkin-alert ${policy.label}`;
+  alertBox.style.display = 'block';
+  const button = document.getElementById('ci-btn');
+  button.disabled = !policy.allowed;
+  button.style.opacity = policy.allowed ? '1' : '0.6';
+  button.textContent = policy.allowed ? '✔ 출석 체크하기' : '❌ 출석 불가';
+  const sel = document.getElementById('ci-name-select');
+  sel.innerHTML = '<option value="">— 이름을 선택하세요 —</option>';
+  DB.members.forEach(m => {
+    const att = (DB.attendance[active.id]||{})[m.id];
+    const opt = document.createElement('option');
+    opt.value = m.id;
+    opt.textContent = att ? `${m.name} ✔ (${att}에 완료)` : m.name;
+    if (att) opt.disabled = true;
+    sel.appendChild(opt);
+  });
+}
+
+function doCheckin() {
+  const policy = getCheckinPolicy();
+  if (!policy.allowed) {
+    const alertBox = document.getElementById('ci-alert');
+    alertBox.textContent = policy.message;
+    alertBox.className = 'checkin-alert error';
+    alertBox.style.display = 'block';
+    return;
+  }
+  const active = getActiveSession();
+  const memberId = document.getElementById('ci-name-select').value;
+  if (!memberId) { alert('이름을 선택해주세요.'); return; }
+  const now = new Date();
+  const timeStr = now.getHours().toString().padStart(2,'0')+':'+now.getMinutes().toString().padStart(2,'0');
+  if (!DB.attendance[active.id]) DB.attendance[active.id] = {};
+  DB.attendance[active.id][memberId] = timeStr;
+  saveData();
+  const member = DB.members.find(m => m.id === memberId);
+  document.getElementById('ci-result-name').textContent = member.name+' 님';
+  document.getElementById('ci-result-time').textContent = timeStr+'에 출석 완료 ✔';
+  document.getElementById('ci-result').classList.add('show');
+  const alertBox = document.getElementById('ci-alert');
+  alertBox.textContent = '출석이 정상적으로 등록되었습니다.';
+  alertBox.className = 'checkin-alert success';
+  renderCheckin();
+}
+
+function renderDashboard() {
+  document.getElementById('stat-members').textContent = DB.members.length;
+  document.getElementById('stat-sessions').textContent = DB.sessions.length;
+  const rates = DB.members.map(m => getMemberRate(m.id));
+  const avg = rates.length ? Math.round(rates.reduce((a,b)=>a+b,0)/rates.length) : 0;
+  document.getElementById('stat-avg-rate').textContent = avg+'%';
+  const latestS = [...DB.sessions].reverse().find(s => DB.attendance[s.id]);
+  if (latestS) {
+    document.getElementById('stat-latest').textContent = Object.keys(DB.attendance[latestS.id]||{}).length+'명';
+  }
+  const sorted = [...DB.members].sort((a,b) => getMemberRate(b.id)-getMemberRate(a.id));
+  document.getElementById('dash-rank-list').innerHTML = sorted.slice(0,6).map((m,i) => {
+    const r = getMemberRate(m.id);
+    const cls = r>=80?'badge-green':r>=60?'badge-amber':'badge-red';
+    const bar = r>=80?'#16a34a':r>=60?'#d97706':'#dc2626';
+    return `<div style="display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--border);">
+      <span style="font-family:var(--mono);font-size:11px;color:var(--muted);width:16px;">${i+1}</span>
+      <span style="flex:1;font-size:13px;">${m.name}</span>
+      <div class="rate-bar"><div class="rate-fill" style="width:${r}%;background:${bar};"></div></div>
+      <span class="badge ${cls}">${r}%</span>
+    </div>`;
+  }).join('') || '<div style="font-size:13px;color:var(--muted);padding:12px 0;">회원이 없습니다.</div>';
+  document.getElementById('dash-recent-list').innerHTML = [...DB.sessions].reverse().slice(0,5).map(s => {
+    const cnt = Object.keys(DB.attendance[s.id]||{}).length;
+    return `<div style="display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--border);">
+      <div style="flex:1;"><div style="font-size:13px;">${formatDateKo(s.date)}</div></div>
+      <span style="font-size:13px;font-family:var(--mono);">${cnt}/${DB.members.length}</span>
+    </div>`;
+  }).join('') || '<div style="font-size:13px;color:var(--muted);padding:12px 0;">출석 기록이 없습니다.</div>';
+}
+
+function renderHistoryPage() {
+  const sel = document.getElementById('history-filter-member');
+  sel.innerHTML = '<option value="">전체 회원</option>'+DB.members.map(m=>`<option value="${m.id}">${m.name}</option>`).join('');
+  renderHistory();
+}
+
+function renderHistory() {
+  const fm = document.getElementById('history-filter-member').value;
+  const el = document.getElementById('history-list');
+  const sessions = [...DB.sessions].reverse();
+  if (!sessions.length) { el.innerHTML='<div style="text-align:center;padding:32px;color:var(--muted);">출석 기록이 없습니다.</div>'; return; }
+  el.innerHTML = sessions.map(s => {
+    const att = DB.attendance[s.id]||{};
+    if (fm) {
+      const status = att[fm]
+        ? `<span class="badge badge-green">출석 · ${att[fm]}</span>`
+        : `<span class="badge badge-red">결석</span>`;
+      return `<div class="history-row">
+        <div class="history-num">${s.date.slice(5)}</div>
+        <div class="history-info"><div class="history-date">${formatDateKo(s.date)}</div></div>
+        <div>${status}</div>
+      </div>`;
+    }
+    const present = DB.members.filter(m=>att[m.id]);
+    const absent  = DB.members.filter(m=>!att[m.id]);
+    const rate = DB.members.length ? Math.round(present.length/DB.members.length*100) : 0;
+    const bar  = rate>=80?'#2563eb':rate>=60?'#d97706':'#dc2626';
+    return `<div class="history-row" style="flex-direction:column;align-items:flex-start;gap:10px;">
+      <div style="display:flex;align-items:center;gap:14px;width:100%;">
+        <div class="history-num">${s.date.slice(5)}</div>
+        <div class="history-info"><div class="history-date">${formatDateKo(s.date)}</div></div>
+        <div style="margin-left:auto;display:flex;align-items:center;gap:10px;">
+          <div class="history-bar"><div class="history-bar-fill" style="width:${rate}%;background:${bar};"></div></div>
+          <span style="font-family:var(--mono);font-size:13px;">${present.length}/${DB.members.length}</span>
+        </div>
+      </div>
+      <div style="display:flex;flex-wrap:wrap;gap:6px;padding-left:48px;">
+        ${present.map(m=>`<span class="badge badge-green">${m.name} <span style="opacity:.7;font-size:10px;">${att[m.id]}</span></span>`).join('')}
+        ${absent.map(m=>`<span class="badge badge-gray">${m.name}</span>`).join('')}
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function renderMembers() {
+  const colors  = ['#dbeafe','#dcfce7','#fef3c7','#fce7f3','#ede9fe','#ffedd5'];
+  const tcolors = ['#1d4ed8','#15803d','#b45309','#be185d','#7c3aed','#c2410c'];
+  document.getElementById('member-tbody').innerHTML = DB.members.map((m,i) => {
+    const r = getMemberRate(m.id);
+    const present = DB.sessions.filter(s=>(DB.attendance[s.id]||{})[m.id]).length;
+    const sCls = r>=80?'badge-green':r>=60?'badge-amber':'badge-red';
+    const sTxt = r>=80?'정상':r>=60?'주의':'경고';
+    const bClr = r>=80?'#16a34a':r>=60?'#d97706':'#dc2626';
+    const del = isAdmin ? `<td><button class="btn btn-sm btn-danger" onclick="deleteMember('${m.id}')">삭제</button></td>` : '<td></td>';
+    return `<tr>
+      <td><div class="avatar" style="background:${colors[i%6]};color:${tcolors[i%6]};">${m.name[0]}</div>${m.name}</td>
+      <td style="font-family:var(--mono);font-size:12px;">${m.studentId}</td>
+      <td><span class="badge ${m.role==='운영진'?'badge-blue':'badge-gray'}">${m.role}</span></td>
+      <td style="font-family:var(--mono);font-size:13px;">${present}/${DB.sessions.length}</td>
+      <td><div class="rate-bar"><div class="rate-fill" style="width:${r}%;background:${bClr};"></div></div><span style="font-size:12px;font-family:var(--mono);">${r}%</span></td>
+      <td><span class="badge ${sCls}">${sTxt}</span></td>
+      ${del}
+    </tr>`;
+  }).join('') || `<tr><td colspan="7" style="text-align:center;padding:24px;color:var(--muted);">등록된 회원이 없습니다.</td></tr>`;
+}
+
+function addMember() {
+  const name = document.getElementById('new-member-name').value.trim();
+  const sid  = document.getElementById('new-member-id').value.trim();
+  const role = document.getElementById('new-member-role').value;
+  if (!name||!sid) { alert('이름과 학번을 입력해주세요.'); return; }
+  DB.members.push({id:'m'+Date.now(),name,studentId:sid,role});
+  saveData(); renderMembers();
+  document.getElementById('new-member-name').value='';
+  document.getElementById('new-member-id').value='';
+}
+
+function deleteMember(id) {
+  if (!confirm('정말 삭제하시겠습니까?')) return;
+  DB.members = DB.members.filter(m=>m.id!==id);
+  Object.keys(DB.attendance).forEach(sid=>{ delete DB.attendance[sid][id]; });
+  saveData(); renderMembers();
+}
+
+function getMemberRate(memberId) {
+  const total = DB.sessions.length;
+  if (!total) return 0;
+  return Math.round(DB.sessions.filter(s=>(DB.attendance[s.id]||{})[memberId]).length/total*100);
+}
+
+function formatDateKo(s) {
+  if (!s) return '';
+  const d = new Date(s+'T00:00:00');
+  return `${d.getFullYear()}년 ${d.getMonth()+1}월 ${d.getDate()}일`;
+}
+
+function exportCSV() {
+  let csv = '날짜,'+DB.members.map(m=>m.name).join(',')+'\n';
+  DB.sessions.forEach(s => {
+    const att = DB.attendance[s.id]||{};
+    csv += [s.date,...DB.members.map(m=>att[m.id]?'출석('+att[m.id]+')':'결석')].join(',')+'\n';
+  });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob(['\uFEFF'+csv],{type:'text/csv;charset=utf-8;'}));
+  a.download='동아리출석부.csv'; a.click();
+}
+
+renderCheckin();
+applyMode();
+</script>
+</body>
+</html>
